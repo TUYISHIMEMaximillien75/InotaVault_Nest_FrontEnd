@@ -52,7 +52,12 @@ export default function DashboardSongs() {
     return () => clearTimeout(t);
   }, [searchQuery]);
 
-  const songList: any[] = Array.isArray(songs) ? songs : (songs?.songs || songs?.data || []);
+  const rawSongList: any[] = Array.isArray(songs) ? songs : (songs?.songs || songs?.data || []);
+  const songList: any[] = [...rawSongList].sort((a, b) => {
+    const timeA = a?.createdAt ? new Date(a.createdAt).getTime() : 0;
+    const timeB = b?.createdAt ? new Date(b.createdAt).getTime() : 0;
+    return timeB - timeA;
+  });
   const totalItems = songList.length;
   const totalPages = Math.ceil(totalItems / ITEMS_PER_PAGE);
   const idxFirst = (currentPage - 1) * ITEMS_PER_PAGE;

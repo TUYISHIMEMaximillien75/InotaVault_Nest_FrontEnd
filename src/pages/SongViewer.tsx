@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { api } from "../api/api";
+import authApi from "../api/axios";
+import { getSimilarRecommendations } from "../api/recommendations.api";
 import logo from "../assets/logo.png";
 import icon from "../assets/icon.png";
 import CommentsSection from "../components/CommentSection";
@@ -9,7 +11,7 @@ import SuccessMessage from "../components/SuccessMessage";
 import FailMessage from "../components/FailMessage";
 import {
   ArrowLeft, Heart, MessageSquare, Share2, Download,
-  Eye, Music, Film, Headphones, ChevronRight
+  Eye, Music, Film, Headphones, ChevronRight, Sparkles
 } from "lucide-react";
 
 interface Song {
@@ -24,6 +26,7 @@ interface Song {
   view_count: number;
   category?: string;
   likes?: number;
+  reason?: string;
 }
 
 export default function SongView() {
@@ -32,6 +35,7 @@ export default function SongView() {
 
   const [song, setSong] = useState<Song | null>(null);
   const [relatedSongs, setRelatedSongs] = useState<Song[]>([]);
+  const [relatedPoweredBy, setRelatedPoweredBy] = useState<"groq" | "hybrid" | null>(null);
   const [comments, setComments] = useState([]);
   const [activeTab, setActiveTab] = useState<"video" | "pdf" | "audio">("pdf");
   const [loading, setLoading] = useState(true);
@@ -64,10 +68,9 @@ export default function SongView() {
 
   const logInteraction = async () => {
     try {
-      await api.post('/song-interactions', {
+      await authApi.post('/song-interactions', {
         action: "view",
         song_id: id,
-        user_id: localStorage.getItem("user_id")
       });
     } catch (error) { console.log(error); }
   };
@@ -77,8 +80,25 @@ export default function SongView() {
     try {
       const res = await api.get(`/songs/song/${id}`);
       setSong(res.data);
-      const related = await api.get(`songs/allsong?category=${res.data.category || "ALL"}&page=1&limit=6`);
-      setRelatedSongs(related.data.paginatedSong.filter((s: Song) => s.id !== String(id)));
+      try {
+        const recRes = await getSimilarRecommendations(String(id), 5);
+        setRelatedPoweredBy(recRes.data?.poweredBy || null);
+        setRelatedSongs(
+          (recRes.data?.songs || []).map((s) => ({
+            ...s,
+            artist: s.artist || "Unknown Composer",
+            pdf_sheet: s.pdf_sheet || undefined,
+            audio_file: s.audio_file || undefined,
+            video_file: s.video_file || undefined,
+            external_link: s.external_link || undefined,
+            description: s.description || undefined,
+          }))
+        );
+      } catch {
+        setRelatedPoweredBy(null);
+        const related = await api.get(`songs/allsong?category=${res.data.category || "ALL"}&page=1&limit=6`);
+        setRelatedSongs(related.data.paginatedSong.filter((s: Song) => s.id !== String(id)));
+      }
     } catch (error) {
       console.error(error);
     } finally {
@@ -387,13 +407,16 @@ export default function SongView() {
               <div className="bg-white border border-gray-100 shadow-sm sticky top-[71px]">
 
                 {/* Aside header */}
-                <div className="px-5 py-4 border-b border-gray-100 flex items-center justify-between">
+                <div className="px-5 py-4 border-b border-gray-100 flex items-center justify-between gap-2">
                   <div>
-                    <p className="text-[10px] font-bold text-gray-400 uppercase tracking-[.2em]">Up Next</p>
+                    <p className="text-[10px] font-bold text-gray-400 uppercase tracking-[.2em] flex items-center gap-1">
+                      {relatedPoweredBy === "groq" && <Sparkles size={10} className="text-red-500" />}
+                      Recommended Next
+                    </p>
                     <h3 className="sv-display text-lg font-bold text-gray-900 leading-tight">Similar Songs</h3>
                   </div>
                   {song.category && (
-                    <span className="text-[9px] bg-red-50 text-red-600 border border-red-100 px-2 py-1 font-bold uppercase tracking-wider">
+                    <span className="text-[9px] bg-red-50 text-red-600 border border-red-100 px-2 py-1 font-bold uppercase tracking-wider shrink-0">
                       {song.category}
                     </span>
                   )}
@@ -426,6 +449,9 @@ export default function SongView() {
                           {s.name}
                         </p>
                         <p className="text-[11px] text-gray-500 font-medium mt-0.5 truncate">{s.artist}</p>
+                        {s.reason && (
+                          <p className="text-[10px] text-red-600/80 mt-0.5 line-clamp-1">{s.reason}</p>
+                        )}
                         <p className="text-[10px] text-gray-400 mt-0.5 flex items-center gap-1">
                           <Eye size={10} /> {s.view_count.toLocaleString()}
                         </p>

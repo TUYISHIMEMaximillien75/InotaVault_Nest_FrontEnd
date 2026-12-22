@@ -3,12 +3,15 @@ import { getSongByUploaderId } from "../api/song.api";
 import { getMe } from "../api/user.api";
 import { getAllRepertoires } from "../api/repertoire.api";
 import { getTotalCommentsByUploader } from "../api/comments.api";
-import { NavLink } from "react-router-dom";
+import { getRecommendations, type RecommendedSong } from "../api/recommendations.api";
+import { NavLink, useNavigate } from "react-router-dom";
+import { clearAuth, isLoggedIn } from "../utils/auth";
 import icon from "../assets/icon.png";
 import {
   Music2, BookOpen, Upload, Plus, ArrowRight,
   MicVocal, Layers, Tag, ExternalLink, Clock, Heart,
   Eye, MessageCircle, TrendingUp, Film, Headphones, FileMusic,
+  Sparkles, RefreshCw,
 } from "lucide-react";
 
 interface Song {
@@ -21,15 +24,38 @@ interface Repertoire {
 }
 
 export default function DashboardHome() {
+  const navigate = useNavigate();
   const [user, setUser] = useState<any>(null);
   const [songs, setSongs] = useState<Song[]>([]);
   const [categories, setCategories] = useState<string[]>([]);
   const [repertoires, setRepertoires] = useState<Repertoire[]>([]);
   const [totalComments, setTotalComments] = useState(0);
+  const [recommendations, setRecommendations] = useState<RecommendedSong[]>([]);
+  const [recLoading, setRecLoading] = useState(true);
+  const [recMeta, setRecMeta] = useState<{ poweredBy: "groq" | "hybrid"; strategy: "personalized" | "trending" | "similar" } | null>(null);
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
+  const loadRecommendations = async (refresh = false) => {
+    setRecLoading(true);
+    try {
+      const res = await getRecommendations(6, refresh);
+      setRecommendations(res.data?.songs || []);
+      if (res.data) {
+        setRecMeta({ poweredBy: res.data.poweredBy, strategy: res.data.strategy });
+      }
+    } catch {
+      setRecommendations([]);
+    } finally {
+      setRecLoading(false);
+    }
+  };
+
   useEffect(() => {
+    if (!isLoggedIn()) {
+      navigate("/login", { replace: true });
+      return;
+    }
     const load = async () => {
       try {
         const userRes = await getMe();
@@ -51,13 +77,19 @@ export default function DashboardHome() {
           } catch { setTotalComments(0); }
         }
       } catch (err: any) {
+        if (err?.response?.status === 401) {
+          clearAuth();
+          navigate("/login", { replace: true });
+          return;
+        }
         setErrorMsg(err?.response?.data?.message || err?.message || "Failed to load dashboard data");
       } finally {
         setLoading(false);
       }
     };
     load();
-  }, []);
+    loadRecommendations(false);
+  }, [navigate]);
 
   /* ── Loading ── */
   if (loading) return (
@@ -280,6 +312,96 @@ export default function DashboardHome() {
               <div className="flex flex-col items-center py-10 gap-2 text-center">
                 <TrendingUp size={28} className="text-gray-200" />
                 <p className="text-gray-400 text-sm">Upload songs to track engagement.</p>
+              </div>
+            )}
+          </div>
+
+          {/* ═══ RECOMMENDED FOR YOU ═══ */}
+          <div className="db-f4 bg-white border border-gray-200">
+            <div className="px-4 sm:px-6 py-4 border-b border-gray-100 flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2 min-w-0">
+                <Sparkles size={16} className="text-red-500 shrink-0" />
+                <h2 className="db-display font-bold text-gray-900 text-sm sm:text-base truncate">
+                  {recMeta?.strategy === "trending" ? "Trending Picks for You" : "Recommended for You"}
+                </h2>
+                {recMeta?.poweredBy === "groq" && (
+                  <span className="hidden sm:inline-flex items-center px-2 py-0.5 text-[9px] font-bold uppercase tracking-[.14em] bg-red-50 text-red-600 border border-red-100 shrink-0">
+                    AI Curated
+                  </span>
+                )}
+              </div>
+              <div className="flex items-center gap-3 shrink-0">
+                <button
+                  onClick={() => loadRecommendations(true)}
+                  disabled={recLoading}
+                  className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[.14em] text-gray-400 hover:text-red-600 disabled:opacity-40 transition-colors cursor-pointer"
+                  title="Refresh recommendations"
+                >
+                  <RefreshCw size={12} className={recLoading ? "animate-spin" : ""} />
+                  <span className="hidden sm:inline">Refresh</span>
+                </button>
+                <NavLink to="/songs" className="flex items-center gap-1 text-[11px] font-bold text-red-600 hover:text-red-800 uppercase tracking-wider transition-colors">
+                  Explore <ArrowRight size={12} />
+                </NavLink>
+              </div>
+            </div>
+
+            {recLoading ? (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 divide-y sm:divide-y-0 sm:gap-px bg-gray-100">
+                {Array.from({ length: 6 }).map((_, i) => (
+                  <div key={i} className="bg-white p-4 sm:p-5 space-y-2.5 animate-pulse">
+                    <div className="h-3.5 bg-gray-100 w-3/4" />
+                    <div className="h-2.5 bg-gray-100 w-1/2" />
+                    <div className="h-5 bg-gray-50 w-full" />
+                  </div>
+                ))}
+              </div>
+            ) : recommendations.length === 0 ? (
+              <div className="flex flex-col items-center py-10 gap-2 text-center px-6">
+                <Sparkles size={24} className="text-gray-200" />
+                <p className="text-gray-400 text-sm">Interact with songs or build repertoires to unlock personalized picks.</p>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-px bg-gray-100">
+                {recommendations.map((rec) => (
+                  <NavLink
+                    key={rec.id}
+                    to={`/songs/${rec.id}`}
+                    className="bg-white p-4 sm:p-5 hover:bg-[#faf9f7] transition-colors flex flex-col gap-3 group"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="db-display text-sm font-bold text-gray-900 group-hover:text-red-600 transition-colors truncate">
+                          {rec.name}
+                        </p>
+                        <p className="text-[11px] text-gray-400 truncate mt-0.5">
+                          {rec.artist || "Unknown Composer"}
+                        </p>
+                      </div>
+                      {rec.category && (
+                        <span className="px-2 py-0.5 text-[9px] font-bold bg-gray-100 text-gray-600 uppercase tracking-wide shrink-0">
+                          {rec.category}
+                        </span>
+                      )}
+                    </div>
+
+                    <p className="text-[11px] text-gray-500 leading-snug bg-red-50/50 border-l-2 border-red-400 pl-2.5 py-1">
+                      {rec.reason}
+                    </p>
+
+                    <div className="mt-auto flex items-center justify-between pt-1 text-[10px] text-gray-400">
+                      <div className="flex items-center gap-2.5">
+                        <span className="flex items-center gap-1"><Heart size={10} className="text-rose-400" /> {rec.likes || 0}</span>
+                        <span className="flex items-center gap-1"><Eye size={10} className="text-blue-400" /> {rec.view_count || 0}</span>
+                      </div>
+                      <div className="flex items-center gap-1.5">
+                        {rec.audio_file && <Headphones size={11} className="text-green-500" />}
+                        {(rec.video_file || rec.external_link) && <Film size={11} className="text-blue-500" />}
+                        {rec.pdf_sheet && <FileMusic size={11} className="text-amber-500" />}
+                      </div>
+                    </div>
+                  </NavLink>
+                ))}
               </div>
             )}
           </div>

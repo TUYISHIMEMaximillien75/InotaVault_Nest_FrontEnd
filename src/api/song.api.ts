@@ -10,6 +10,51 @@ export const uploadSong = (data: FormData) => {
   return api.post("/songs/upload", data);
 };
 
+export interface DuplicateCandidate {
+  id: string;
+  name: string;
+  artist: string | null;
+  category: string;
+  pdf_sheet: string | null;
+  external_link: string | null;
+  matchScore: number;
+  matchType: "exact" | "high" | "possible";
+  reason: string;
+}
+
+export interface PdfAnalysisResult {
+  isMusicNotation: boolean | "uncertain";
+  confidence: number;
+  notationReason: string;
+  isScanned: boolean;
+  usedOcr: boolean;
+  ocrConfidence: number | null;
+  pageCount: number;
+  extracted: {
+    name: string;
+    artist: string;
+    album: string;
+    category: string;
+    description: string;
+    releaseDate: string;
+    external_link: string;
+  };
+  duplicates: DuplicateCandidate[];
+  poweredBy: "groq" | "heuristic";
+  signals: {
+    creatorTool: string | null;
+    detectedMusicFonts: string[];
+    textLength: number;
+    ocrPagesProcessed: number;
+  };
+}
+
+export const analyzeSongPdf = (pdfFile: File) => {
+  const form = new FormData();
+  form.append("pdf_sheet", pdfFile);
+  return api.post<PdfAnalysisResult>("/songs/analyze-pdf", form);
+};
+
 /**
  * Used inside the repertoire builder to upload a PDF sheet.
  * Creates a minimal Song record (upload_source = 'repertoire') visible in /dashboard/songs.

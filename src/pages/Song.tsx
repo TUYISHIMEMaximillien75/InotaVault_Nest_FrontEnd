@@ -1,42 +1,86 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { api } from "../api/api.ts";
+import { getForYouFeed } from "../api/recommendations.api.ts";
 import icon from "../assets/icon.png";
 import NavBar from "../authorizedPages/NavBar.tsx";
 import Search_bar from "./Search_bar.tsx";
-import { Eye, Heart, MessageSquare, FileMusic, Headphones, ChevronLeft, ChevronRight } from "lucide-react";
+import {
+  Eye,
+  Heart,
+  MessageSquare,
+  FileMusic,
+  Headphones,
+  ChevronLeft,
+  ChevronRight,
+  Sparkles,
+  Clock,
+  RefreshCw,
+} from "lucide-react";
 
 interface Song {
   id: string;
   name: string;
-  pdf_sheet?: string;
-  video_file?: string;
-  audio_file?: string;
-  external_link?: string;
+  artist?: string | null;
+  pdf_sheet?: string | null;
+  video_file?: string | null;
+  audio_file?: string | null;
+  external_link?: string | null;
   view_count: number;
   category: string;
+  reason?: string;
 }
+
+type FeedMode = "for-you" | "latest";
 
 export default function Songs() {
   const [songs, setSongs] = useState<Song[]>([]);
   const [loading, setLoading] = useState(true);
   const [page, setPage] = useState(1);
-  const [totalPages, setTotalPages] = useState(2);
+  const [totalPages, setTotalPages] = useState(1);
   const [limit] = useState(6);
   const [likes, setLikes] = useState<Record<string, number>>({});
   const [comments, setComments] = useState<Record<string, number>>({});
+  const [feedMode, setFeedMode] = useState<FeedMode>("for-you");
+  const [feedMeta, setFeedMeta] = useState<{
+    poweredBy: "groq" | "hybrid";
+    strategy: "personalized" | "trending";
+  } | null>(null);
+  const isInitialMount = useRef(true);
 
   const navigate = useNavigate();
 
-  const fetchSongs = async (pageNumber: number) => {
+  const fetchSongs = async (pageNumber: number, mode: FeedMode, refresh = false) => {
     const filter = localStorage.getItem("filter") || "all";
     setLoading(true);
     try {
-      const res = await api.get(`/songs/allsong?category=${filter}&page=${pageNumber}&limit=${limit}`);
-      setSongs(res.data.paginatedSong);
-      setTotalPages(Math.ceil(res.data.total / limit));
+      if (mode === "for-you") {
+        const res = await getForYouFeed(filter, pageNumber, limit, refresh);
+        setSongs(res.data.paginatedSong || []);
+        setTotalPages(Math.max(1, res.data.totalPages || Math.ceil((res.data.total || 0) / limit)));
+        setFeedMeta({
+          poweredBy: res.data.poweredBy,
+          strategy: res.data.strategy,
+        });
+      } else {
+        const res = await api.get(`/songs/allsong?category=${filter}&page=${pageNumber}&limit=${limit}`);
+        setSongs(res.data.paginatedSong || []);
+        setTotalPages(Math.max(1, Math.ceil((res.data.total || 0) / limit)));
+        setFeedMeta(null);
+      }
     } catch (error) {
       console.error("Failed to load songs", error);
+      // Graceful fallback to chronological listing if For You fails
+      if (mode === "for-you") {
+        try {
+          const fallback = await api.get(`/songs/allsong?category=${filter}&page=${pageNumber}&limit=${limit}`);
+          setSongs(fallback.data.paginatedSong || []);
+          setTotalPages(Math.max(1, Math.ceil((fallback.data.total || 0) / limit)));
+          setFeedMeta(null);
+        } catch (err) {
+          console.error("Fallback song load failed", err);
+        }
+      }
     } finally {
       setLoading(false);
     }
@@ -53,35 +97,64 @@ export default function Songs() {
         return `https://www.youtube.com/embed${parsed.pathname}`;
       }
       return null;
-    } catch { return null; }
+    } catch {
+      return null;
+    }
   };
 
   const getLikes = async (songId: string) => {
-    try { return Number((await api.get(`/likes?song_id=${songId}`)).data); }
-    catch { return 0; }
+    try {
+      return Number((await api.get(`/likes?song_id=${songId}`)).data);
+    } catch {
+      return 0;
+    }
   };
 
   const getComments = async (songId: string) => {
-    try { return Number((await api.get(`/comments/allCommentsNumber?song_id=${songId}`)).data); }
-    catch { return 0; }
+    try {
+      return Number((await api.get(`/comments/allCommentsNumber?song_id=${songId}`)).data);
+    } catch {
+      return 0;
+    }
   };
 
-  useEffect(() => { fetchSongs(page); }, [page]);
+  useEffect(() => {
+    const shouldRefresh = isInitialMount.current && feedMode === "for-you" && page === 1;
+    isInitialMount.current = false;
+    fetchSongs(page, feedMode, shouldRefresh);
+  }, [page, feedMode]);
 
   useEffect(() => {
     if (!songs.length) return;
     const fetchStats = async () => {
       const lMap: Record<string, number> = {};
       const cMap: Record<string, number> = {};
-      await Promise.all(songs.map(async (s) => {
-        lMap[s.id] = await getLikes(s.id);
-        cMap[s.id] = await getComments(s.id);
-      }));
+      await Promise.all(
+        songs.map(async (s) => {
+          lMap[s.id] = await getLikes(s.id);
+          cMap[s.id] = await getComments(s.id);
+        })
+      );
       setLikes(lMap);
       setComments(cMap);
     };
     fetchStats();
   }, [songs]);
+
+  const handleModeSwitch = (mode: FeedMode) => {
+    if (mode === feedMode) return;
+    setPage(1);
+    setFeedMode(mode);
+  };
+
+  const handleRefreshFeed = () => {
+    if (page !== 1) {
+      isInitialMount.current = true;
+      setPage(1);
+    } else {
+      fetchSongs(1, "for-you", true);
+    }
+  };
 
   /* ── Loading ── */
   if (loading) {
@@ -92,8 +165,8 @@ export default function Songs() {
           <div className="w-16 h-16 border-[3px] border-gray-200 border-t-red-600 rounded-full animate-spin" />
           <img src={icon} className="absolute w-7 opacity-80" alt="Loading" />
         </div>
-        <p className="text-gray-400 text-sm tracking-[.2em] uppercase" style={{ fontFamily:"'DM Sans',sans-serif" }}>
-          Loading collection…
+        <p className="text-gray-400 text-sm tracking-[.2em] uppercase" style={{ fontFamily: "'DM Sans',sans-serif" }}>
+          {feedMode === "for-you" ? "Curating your feed…" : "Loading collection…"}
         </p>
       </div>
     );
@@ -125,46 +198,116 @@ export default function Songs() {
 
         <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
 
-          {/* ── Page header ── */}
-          <div className="mb-12 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+          {/* ── Page header + Feed switcher ── */}
+          <div className="mb-8 flex flex-col lg:flex-row lg:items-end justify-between gap-6">
             <div>
-              <p className="text-red-600 text-[10px] font-semibold tracking-[.22em] uppercase mb-2">InotaVault</p>
+              <div className="flex items-center gap-2 mb-2">
+                <p className="text-red-600 text-[10px] font-semibold tracking-[.22em] uppercase">InotaVault</p>
+                {feedMode === "for-you" && feedMeta?.poweredBy === "groq" && (
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[9px] font-bold uppercase tracking-[.14em] bg-red-50 text-red-600 border border-red-100">
+                    <Sparkles size={9} /> AI Personalized
+                  </span>
+                )}
+              </div>
               <h1 className="songs-display text-4xl sm:text-5xl font-black text-gray-900 leading-tight">
-                {filter === "all" ? "The Collection." : <>{filter}<span className="text-red-600">.</span></>}
+                {filter !== "all" ? (
+                  <>
+                    {filter}
+                    <span className="text-red-600">.</span>
+                  </>
+                ) : feedMode === "for-you" ? (
+                  <>
+                    For You<span className="text-red-600">.</span>
+                  </>
+                ) : (
+                  <>
+                    Latest<span className="text-red-600">.</span>
+                  </>
+                )}
               </h1>
+              <p className="text-gray-400 text-xs sm:text-sm mt-2">
+                {feedMode === "for-you"
+                  ? feedMeta?.strategy === "personalized"
+                    ? "Ordered around what you view, like, comment on, and save to repertoires."
+                    : "Ranked by live community activity across InotaVault. Sign in for your personal feed."
+                  : "Showing the newest songs uploaded to the archive."}
+              </p>
             </div>
-            <p className="songs-body text-gray-400 text-sm">
-              Page <strong className="text-gray-700">{page}</strong> of <strong className="text-gray-700">{totalPages}</strong>
-            </p>
+
+            <div className="flex flex-wrap items-center gap-3 shrink-0">
+              {/* Feed mode switch */}
+              <div className="inline-flex border border-gray-200 bg-white p-0.5">
+                <button
+                  onClick={() => handleModeSwitch("for-you")}
+                  className={`flex items-center gap-1.5 px-4 py-2 text-[11px] font-bold uppercase tracking-[.14em] transition-all cursor-pointer ${
+                    feedMode === "for-you"
+                      ? "bg-red-600 text-white"
+                      : "text-gray-500 hover:text-gray-900"
+                  }`}
+                >
+                  <Sparkles size={12} /> For You
+                </button>
+                <button
+                  onClick={() => handleModeSwitch("latest")}
+                  className={`flex items-center gap-1.5 px-4 py-2 text-[11px] font-bold uppercase tracking-[.14em] transition-all cursor-pointer ${
+                    feedMode === "latest"
+                      ? "bg-gray-950 text-white"
+                      : "text-gray-500 hover:text-gray-900"
+                  }`}
+                >
+                  <Clock size={12} /> Latest
+                </button>
+              </div>
+
+              {feedMode === "for-you" && (
+                <button
+                  onClick={handleRefreshFeed}
+                  className="flex items-center gap-1.5 px-3.5 py-2.5 border border-gray-200 bg-white text-[11px] font-bold uppercase tracking-[.14em] text-gray-500 hover:border-red-300 hover:text-red-600 transition-colors cursor-pointer"
+                  title="Refresh your For You feed"
+                >
+                  <RefreshCw size={12} />
+                  <span className="hidden sm:inline">Refresh</span>
+                </button>
+              )}
+
+              <p className="songs-body text-gray-400 text-xs sm:text-sm ml-1">
+                Page <strong className="text-gray-700">{page}</strong> / <strong className="text-gray-700">{totalPages}</strong>
+              </p>
+            </div>
           </div>
 
           {/* Thin rule */}
           <div className="h-px bg-gray-200 mb-10" />
 
-          {/* ── Song grid ── */}
+          {/* ── Song grid (entire feed is personalized in For You mode) ── */}
           <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
             {songs.map((song, idx) => (
               <div
                 key={song.id}
                 onClick={() => navigate(`/songs/${song.id}`)}
-                className="song-card bg-white border border-gray-100 cursor-pointer overflow-hidden group rounded-none"
+                className="song-card bg-white border border-gray-100 cursor-pointer overflow-hidden group rounded-none flex flex-col"
               >
                 {/* Media area */}
                 <div className="aspect-video relative overflow-hidden bg-gray-100">
-
                   {song.video_file ? (
-                    <video src={song.video_file} muted
-                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700" />
+                    <video
+                      src={song.video_file}
+                      muted
+                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
+                    />
                   ) : song.external_link && getYoutubeEmbedUrl(song.external_link) ? (
-                    <iframe src={getYoutubeEmbedUrl(song.external_link)!}
+                    <iframe
+                      src={getYoutubeEmbedUrl(song.external_link)!}
                       className="w-full h-full pointer-events-none"
-                      allow="encrypted-media" />
+                      allow="encrypted-media"
+                    />
                   ) : (
                     <div className="w-full h-full flex flex-col items-center justify-center bg-gray-50 gap-3">
-                      {song.pdf_sheet
-                        ? <FileMusic size={40} className="text-gray-300" />
-                        : <Headphones size={40} className="text-gray-300" />
-                      }
+                      {song.pdf_sheet ? (
+                        <FileMusic size={40} className="text-gray-300" />
+                      ) : (
+                        <Headphones size={40} className="text-gray-300" />
+                      )}
                       <span className="text-[10px] font-semibold text-gray-400 uppercase tracking-[.2em]">
                         {song.pdf_sheet ? "Sheet Music" : "Audio Track"}
                       </span>
@@ -188,13 +331,18 @@ export default function Songs() {
                 </div>
 
                 {/* Song info */}
-                <div className="p-5">
-                  <h2 className="songs-display text-lg font-bold text-gray-900 mb-4 line-clamp-1 group-hover:text-red-700 transition-colors duration-200">
-                    {song.name}
-                  </h2>
+                <div className="p-5 flex-1 flex flex-col">
+                  <div className="mb-4">
+                    <h2 className="songs-display text-lg font-bold text-gray-900 line-clamp-1 group-hover:text-red-700 transition-colors duration-200">
+                      {song.name}
+                    </h2>
+                    {song.artist && (
+                      <p className="text-xs text-gray-400 mt-0.5 truncate">{song.artist}</p>
+                    )}
+                  </div>
 
                   {/* Stats row */}
-                  <div className="flex items-center gap-5 pt-4 border-t border-gray-100">
+                  <div className="mt-auto pt-4 flex items-center gap-5 border-t border-gray-100">
                     <div className="flex items-center gap-1.5 text-gray-400">
                       <Eye size={13} />
                       <span className="text-xs font-medium">{song.view_count}</span>
@@ -208,7 +356,6 @@ export default function Songs() {
                       <span className="text-xs font-medium">{comments[song.id] ?? 0}</span>
                     </div>
 
-                    {/* Subtle right arrow that appears on hover */}
                     <div className="ml-auto text-gray-300 group-hover:text-red-500 group-hover:translate-x-1 transition-all duration-200">
                       <ChevronRight size={16} />
                     </div>
@@ -221,46 +368,50 @@ export default function Songs() {
           {/* ── Pagination ── */}
           <div className="flex items-center justify-center mt-16 gap-3">
             <button
-              onClick={() => setPage(p => p - 1)}
+              onClick={() => setPage((p) => p - 1)}
               disabled={page === 1}
               className="flex items-center gap-2 px-5 py-2.5 border border-gray-200 bg-white text-gray-600 text-sm font-medium hover:border-gray-400 hover:text-gray-900 disabled:opacity-30 disabled:cursor-not-allowed transition-all rounded-none"
             >
               <ChevronLeft size={15} /> Prev
             </button>
 
-            {/* Page numbers */}
             <div className="flex items-center gap-1">
               {Array.from({ length: totalPages }, (_, i) => i + 1)
-                .filter(n => n === 1 || n === totalPages || Math.abs(n - page) <= 1)
+                .filter((n) => n === 1 || n === totalPages || Math.abs(n - page) <= 1)
                 .reduce<(number | "…")[]>((acc, n, i, arr) => {
-                  if (i > 0 && n - (arr[i-1] as number) > 1) acc.push("…");
+                  if (i > 0 && n - (arr[i - 1] as number) > 1) acc.push("…");
                   acc.push(n);
                   return acc;
                 }, [])
                 .map((n, i) =>
-                  n === "…"
-                    ? <span key={`e${i}`} className="px-2 text-gray-400 text-sm">…</span>
-                    : <button key={n}
-                        onClick={() => setPage(n as number)}
-                        className={`w-9 h-9 text-sm font-semibold transition-all ${
-                          page === n
-                            ? "bg-red-600 text-white"
-                            : "bg-white border border-gray-200 text-gray-600 hover:border-gray-400 hover:text-gray-900"
-                        }`}
-                      >{n}</button>
-                )
-              }
+                  n === "…" ? (
+                    <span key={`e${i}`} className="px-2 text-gray-400 text-sm">
+                      …
+                    </span>
+                  ) : (
+                    <button
+                      key={n}
+                      onClick={() => setPage(n as number)}
+                      className={`w-9 h-9 text-sm font-semibold transition-all ${
+                        page === n
+                          ? "bg-red-600 text-white"
+                          : "bg-white border border-gray-200 text-gray-600 hover:border-gray-400 hover:text-gray-900"
+                      }`}
+                    >
+                      {n}
+                    </button>
+                  )
+                )}
             </div>
 
             <button
-              onClick={() => setPage(p => p + 1)}
+              onClick={() => setPage((p) => p + 1)}
               disabled={page === totalPages}
               className="flex items-center gap-2 px-5 py-2.5 border border-gray-200 bg-white text-gray-600 text-sm font-medium hover:border-gray-400 hover:text-gray-900 disabled:opacity-30 disabled:cursor-not-allowed transition-all rounded-none"
             >
               Next <ChevronRight size={15} />
             </button>
           </div>
-
         </main>
       </div>
     </>
