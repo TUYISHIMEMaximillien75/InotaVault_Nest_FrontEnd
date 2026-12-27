@@ -1,5 +1,6 @@
 import axios from "axios";
 import { clearAuth } from "../utils/auth";
+import { recordSarahApiError } from "../utils/sarahContext";
 
 const api = axios.create({
   baseURL: import.meta.env.VITE_API_URL,
@@ -16,6 +17,7 @@ api.interceptors.request.use((config) => {
 api.interceptors.response.use(
   (response) => response,
   (error) => {
+    recordSarahApiError(error);
     if (error?.response?.status === 401) {
       clearAuth();
       const path = window.location.pathname;

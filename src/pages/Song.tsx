@@ -5,6 +5,7 @@ import { getForYouFeed } from "../api/recommendations.api.ts";
 import icon from "../assets/icon.png";
 import NavBar from "../authorizedPages/NavBar.tsx";
 import Search_bar from "./Search_bar.tsx";
+import { getSongPath } from "../utils/songUrl";
 import {
   Eye,
   Heart,
@@ -20,6 +21,7 @@ import {
 
 interface Song {
   id: string;
+  slug?: string | null;
   name: string;
   artist?: string | null;
   pdf_sheet?: string | null;
@@ -284,7 +286,7 @@ export default function Songs() {
             {songs.map((song, idx) => (
               <div
                 key={song.id}
-                onClick={() => navigate(`/songs/${song.id}`)}
+                onClick={() => navigate(getSongPath(song))}
                 className="song-card bg-white border border-gray-100 cursor-pointer overflow-hidden group rounded-none flex flex-col"
               >
                 {/* Media area */}

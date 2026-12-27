@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { getSongPath } from "../utils/songUrl";
 import { api } from "../api/api.ts";
 import icon from "../assets/icon.png"
 
@@ -168,7 +169,7 @@ useEffect(()=>{
           {songs.map((song) => (
             <div
               key={song.id}
-              onClick={() => navigate(`/songs/${song.id}`)}
+              onClick={() => navigate(getSongPath(song))}
               className="bg-white rounded-xl shadow hover:shadow-lg transition cursor-pointer"
             >
               {/* PREVIEW */}

@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { useParams, Link } from "react-router-dom";
 import { getRepertoirePublic } from "../api/repertoire.api";
+import { getSongPath } from "../utils/songUrl";
 import {
   Music, FileAudio, FileText, Calendar,
   List, AlertTriangle, BookOpen, ChevronRight, ArrowUpRight,
@@ -8,7 +9,7 @@ import {
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 interface PublicSong {
-  id: string; song_id?: string; title: string; artist?: string;
+  id: string; song_id?: string; slug?: string | null; title: string; artist?: string;
   source: "existing" | "typed" | "uploaded"; position: number;
 }
 interface PublicSection {
@@ -261,7 +262,7 @@ const RepertoireViewer: React.FC = () => {
                         return (
                           <li key={song.id}>
                             {hasLink
-                              ? <Link to={`/songs/${song.song_id}`} className="block w-full">{inner}</Link>
+                              ? <Link to={getSongPath(song)} className="block w-full">{inner}</Link>
                               : inner
                             }
                           </li>

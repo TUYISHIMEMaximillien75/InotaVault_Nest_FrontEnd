@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from "react";
 import { searchSong } from "../api/song.api";
 import { Link } from "react-router-dom";
 import { Search, X, Music, Film, Headphones, ChevronRight, Loader2 } from "lucide-react";
+import { getSongPath } from "../utils/songUrl";
 
 const Search_bar = () => {
   const [results, setResults] = useState<any[]>([]);
@@ -137,7 +138,7 @@ const Search_bar = () => {
 
                 {results.map((result, idx) => (
                   <Link
-                    to={`/songs/${result.id}`}
+                    to={getSongPath(result)}
                     key={result.id}
                     // onClick={handleClose}
                     className="sb-result group flex items-center gap-4 px-4 py-3 hover:bg-white border-b border-gray-100 last:border-0 transition-colors"

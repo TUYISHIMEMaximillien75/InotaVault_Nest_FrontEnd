@@ -12,6 +12,7 @@ export const uploadSong = (data: FormData) => {
 
 export interface DuplicateCandidate {
   id: string;
+  slug?: string | null;
   name: string;
   artist: string | null;
   category: string;
@@ -40,6 +41,9 @@ export interface PdfAnalysisResult {
     external_link: string;
   };
   duplicates: DuplicateCandidate[];
+  categoryReason?: string;
+  categoryConfidence?: number;
+  descriptionSource?: "ai" | "youtube" | "none";
   poweredBy: "groq" | "heuristic";
   signals: {
     creatorTool: string | null;
@@ -54,6 +58,36 @@ export const analyzeSongPdf = (pdfFile: File) => {
   form.append("pdf_sheet", pdfFile);
   return api.post<PdfAnalysisResult>("/songs/analyze-pdf", form);
 };
+
+export interface YouTubeSearchResult {
+  videoId: string;
+  title: string;
+  channel: string;
+  duration: string;
+  views: string;
+  published: string;
+  thumbnail: string;
+  url: string;
+  descriptionSnippet?: string;
+}
+
+export const searchYouTubeVideos = (query: string, artist?: string, limit = 5) =>
+  api.get<{ query: string; results: YouTubeSearchResult[] }>(
+    "/songs/youtube-search",
+    {
+      params: {
+        query,
+        limit,
+        ...(artist ? { artist } : {}),
+      },
+    }
+  );
+
+export const getYouTubeVideoDescription = (videoId: string) =>
+  api.get<{ videoId: string; description: string }>(
+    "/songs/youtube-description",
+    { params: { videoId } }
+  );
 
 /**
  * Used inside the repertoire builder to upload a PDF sheet.

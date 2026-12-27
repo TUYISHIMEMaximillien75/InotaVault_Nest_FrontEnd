@@ -6,6 +6,7 @@ import { getTotalCommentsByUploader } from "../api/comments.api";
 import { getRecommendations, type RecommendedSong } from "../api/recommendations.api";
 import { NavLink, useNavigate } from "react-router-dom";
 import { clearAuth, isLoggedIn } from "../utils/auth";
+import { getSongPath } from "../utils/songUrl";
 import icon from "../assets/icon.png";
 import {
   Music2, BookOpen, Upload, Plus, ArrowRight,
@@ -366,7 +367,7 @@ export default function DashboardHome() {
                 {recommendations.map((rec) => (
                   <NavLink
                     key={rec.id}
-                    to={`/songs/${rec.id}`}
+                    to={getSongPath(rec)}
                     className="bg-white p-4 sm:p-5 hover:bg-[#faf9f7] transition-colors flex flex-col gap-3 group"
                   >
                     <div className="flex items-start justify-between gap-2">

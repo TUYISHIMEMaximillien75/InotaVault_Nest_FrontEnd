@@ -1,12 +1,14 @@
 import { useState, useEffect } from 'react';
 import {
   Users, Music, BarChart3, Trash2, ChevronDown, ChevronUp,
-  ShieldCheck, ShieldOff, Save, Plus, X, Image, Edit3,
+  ShieldCheck, ShieldOff, Save, Plus, X, Image, Edit3, Sparkles, KeyRound,
 } from 'lucide-react';
 import {
   adminGetUsers, adminGetPlatformStats, adminGetUserSongs,
   adminDeleteSong, adminUpdateUserRole, getHomeContent, updateHomeContent,
 } from '../api/admin.api';
+import SarahAiAdminPanel from './SarahAiAdminPanel';
+import GroqKeysAdminPanel from './GroqKeysAdminPanel';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 interface AppUser { id: string; name: string; email: string; role: string; createdAt: string; verified: boolean; }
@@ -14,7 +16,7 @@ interface Song    { id: string; name: string; category: string; artist?: string;
 interface Artist  { name: string; image: string; choir: string; songs: string[]; youtube: string; }
 
 
-type Tab = 'users' | 'home' | 'stats';
+type Tab = 'users' | 'home' | 'stats' | 'sarah' | 'ai-keys';
 
 export default function AdminDashboard() {
   const [tab, setTab] = useState<Tab>('users');
@@ -161,6 +163,8 @@ export default function AdminDashboard() {
             { key: 'users', label: 'Users & Songs', icon: Users },
             { key: 'home',  label: 'Home Content',  icon: Edit3  },
             { key: 'stats', label: 'Platform Stats', icon: BarChart3 },
+            { key: 'sarah', label: 'Sarah AI',       icon: Sparkles },
+            { key: 'ai-keys', label: 'AI Keys',      icon: KeyRound },
           ] as { key: Tab; label: string; icon: any }[]).map(({ key, label, icon: Icon }) => (
             <button key={key} onClick={() => setTab(key)}
               className={`adm-tab flex items-center gap-2 whitespace-nowrap ${tab === key ? 'active' : ''}`}>
@@ -394,6 +398,12 @@ export default function AdminDashboard() {
               )}
           </div>
         )}
+
+        {/* ════════════════════ TAB: SARAH AI ════════════════════ */}
+        {tab === 'sarah' && <SarahAiAdminPanel />}
+
+        {/* ════════════════════ TAB: AI KEYS (GROQ) ════════════════════ */}
+        {tab === 'ai-keys' && <GroqKeysAdminPanel />}
       </div>
     </>
   );

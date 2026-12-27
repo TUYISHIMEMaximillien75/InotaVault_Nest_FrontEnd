@@ -2,6 +2,7 @@ import api from "./axios";
 
 export interface RecommendedSong {
   id: string;
+  slug?: string | null;
   name: string;
   artist: string | null;
   category: string;

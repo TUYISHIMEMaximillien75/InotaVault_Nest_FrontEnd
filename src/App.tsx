@@ -21,6 +21,7 @@ import NotFound from "./pages/NotFound";
 import Profile from "./Dashboard/Profile";
 import AdminDashboard from "./Dashboard/AdminDashboard";
 import AdminRoute from "./components/AdminRoute";
+import SarahAiWidget from "./components/SarahAiWidget";
 
 export default function App() {
   return (
@@ -66,6 +67,7 @@ export default function App() {
           <Route path="*" element={<NotFound />} />
 
       </Routes>
+      <SarahAiWidget />
     </BrowserRouter>
   );
 }

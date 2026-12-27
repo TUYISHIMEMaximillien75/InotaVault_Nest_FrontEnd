@@ -9,6 +9,7 @@ import CommentsSection from "../components/CommentSection";
 import { getLikes, postLikes } from "../api/likes.api";
 import SuccessMessage from "../components/SuccessMessage";
 import FailMessage from "../components/FailMessage";
+import { getSongPath, isUuid } from "../utils/songUrl";
 import {
   ArrowLeft, Heart, MessageSquare, Share2, Download,
   Eye, Music, Film, Headphones, ChevronRight, Sparkles
@@ -16,6 +17,7 @@ import {
 
 interface Song {
   id: string;
+  slug?: string | null;
   name: string;
   artist: string;
   pdf_sheet?: string;
@@ -50,9 +52,6 @@ export default function SongView() {
 
   useEffect(() => {
     fetchSong();
-    logInteraction();
-    getComments();
-    getLikesCount();
     const onScroll = () => setScrolled(window.scrollY > 60);
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => window.removeEventListener("scroll", onScroll);
@@ -66,11 +65,11 @@ export default function SongView() {
     else if (song.audio_file) setActiveTab("audio");
   }, [song]);
 
-  const logInteraction = async () => {
+  const logInteraction = async (songUuid: string) => {
     try {
       await authApi.post('/song-interactions', {
         action: "view",
-        song_id: id,
+        song_id: songUuid,
       });
     } catch (error) { console.log(error); }
   };
@@ -79,9 +78,22 @@ export default function SongView() {
     setLoading(true);
     try {
       const res = await api.get(`/songs/song/${id}`);
-      setSong(res.data);
+      const loaded: Song | null = res.data;
+      setSong(loaded);
+      if (!loaded?.id) return;
+
+      // Upgrade old UUID links in the address bar to clean readable slug URLs
+      if (loaded.slug && id && isUuid(id) && id !== loaded.slug) {
+        navigate(`/songs/${encodeURIComponent(loaded.slug)}`, { replace: true });
+      }
+
+      const realId = loaded.id;
+      void logInteraction(realId);
+      void getComments(realId);
+      void getLikesCount(realId);
+
       try {
-        const recRes = await getSimilarRecommendations(String(id), 5);
+        const recRes = await getSimilarRecommendations(realId, 5);
         setRelatedPoweredBy(recRes.data?.poweredBy || null);
         setRelatedSongs(
           (recRes.data?.songs || []).map((s) => ({
@@ -96,8 +108,8 @@ export default function SongView() {
         );
       } catch {
         setRelatedPoweredBy(null);
-        const related = await api.get(`songs/allsong?category=${res.data.category || "ALL"}&page=1&limit=6`);
-        setRelatedSongs(related.data.paginatedSong.filter((s: Song) => s.id !== String(id)));
+        const related = await api.get(`songs/allsong?category=${loaded.category || "ALL"}&page=1&limit=6`);
+        setRelatedSongs(related.data.paginatedSong.filter((s: Song) => s.id !== realId));
       }
     } catch (error) {
       console.error(error);
@@ -107,11 +119,12 @@ export default function SongView() {
   };
 
   const handleLike = async () => {
+    if (!song?.id) return;
     try {
-      const res = await postLikes(id!);
+      const res = await postLikes(song.id);
       setLikes(res.data);
       setIsLiked(true);
-      if (song) setSong({ ...song, likes: (song.likes || 0) + 1 });
+      setSong({ ...song, likes: (song.likes || 0) + 1 });
     } catch (err: any) {
       setShowFail(true);
       setFailMessage("Please log in to like this song");
@@ -119,9 +132,9 @@ export default function SongView() {
     }
   };
 
-  const getLikesCount = async () => {
+  const getLikesCount = async (songUuid: string) => {
     try {
-      const res = await getLikes(id!);
+      const res = await getLikes(songUuid);
       setLikes(res.data);
     } catch (error) { console.error(error); }
   };
@@ -133,9 +146,9 @@ export default function SongView() {
     setTimeout(() => setShowSuccess(false), 3000);
   };
 
-  const getComments = async () => {
+  const getComments = async (songUuid: string) => {
     try {
-      const res = await api.get(`/comments/allComments?song_id=${id}`);
+      const res = await api.get(`/comments/allComments?song_id=${songUuid}`);
       setComments(res.data);
     } catch (error) { console.error(error); }
   };
@@ -430,7 +443,7 @@ export default function SongView() {
                   {relatedSongs.map((s, idx) => (
                     <div
                       key={s.id}
-                      onClick={() => navigate(`/songs/${s.id}`)}
+                      onClick={() => navigate(getSongPath(s))}
                       className="related-card flex items-center gap-4 px-5 py-4 cursor-pointer hover:bg-gray-50 transition-colors group"
                     >
                       {/* Thumbnail placeholder */}
