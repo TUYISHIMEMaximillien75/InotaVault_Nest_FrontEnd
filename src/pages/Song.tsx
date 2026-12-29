@@ -17,6 +17,7 @@ import {
   Sparkles,
   Clock,
   RefreshCw,
+  Play,
 } from "lucide-react";
 
 interface Song {
@@ -29,11 +30,28 @@ interface Song {
   audio_file?: string | null;
   external_link?: string | null;
   view_count: number;
+  likesCount?: number;
+  commentsCount?: number;
   category: string;
   reason?: string;
 }
 
 type FeedMode = "for-you" | "latest";
+
+function getYoutubeThumbnailUrl(url: string): string | null {
+  try {
+    const parsed = new URL(url);
+    let videoId: string | null = null;
+    if (parsed.hostname.includes("youtube.com")) {
+      videoId = parsed.searchParams.get("v");
+    } else if (parsed.hostname.includes("youtu.be")) {
+      videoId = parsed.pathname.replace(/^\//, "").split("/")[0] || null;
+    }
+    return videoId ? `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg` : null;
+  } catch {
+    return null;
+  }
+}
 
 export default function Songs() {
   const [songs, setSongs] = useState<Song[]>([]);
@@ -43,6 +61,8 @@ export default function Songs() {
   const [limit] = useState(6);
   const [likes, setLikes] = useState<Record<string, number>>({});
   const [comments, setComments] = useState<Record<string, number>>({});
+  const [filter, setFilter] = useState<string>(() => localStorage.getItem("filter") || "all");
+  const [searchOpen, setSearchOpen] = useState<boolean>(() => localStorage.getItem("search_bar") === "on");
   const [feedMode, setFeedMode] = useState<FeedMode>("for-you");
   const [feedMeta, setFeedMeta] = useState<{
     poweredBy: "groq" | "hybrid";
@@ -52,33 +72,54 @@ export default function Songs() {
 
   const navigate = useNavigate();
 
-  const fetchSongs = async (pageNumber: number, mode: FeedMode, refresh = false) => {
-    const filter = localStorage.getItem("filter") || "all";
+  const fetchSongs = async (pageNumber: number, mode: FeedMode, activeFilter: string, refresh = false) => {
     setLoading(true);
     try {
+      let list: Song[] = [];
       if (mode === "for-you") {
-        const res = await getForYouFeed(filter, pageNumber, limit, refresh);
-        setSongs(res.data.paginatedSong || []);
+        const res = await getForYouFeed(activeFilter, pageNumber, limit, refresh);
+        list = res.data.paginatedSong || [];
+        setSongs(list);
         setTotalPages(Math.max(1, res.data.totalPages || Math.ceil((res.data.total || 0) / limit)));
         setFeedMeta({
           poweredBy: res.data.poweredBy,
           strategy: res.data.strategy,
         });
       } else {
-        const res = await api.get(`/songs/allsong?category=${filter}&page=${pageNumber}&limit=${limit}`);
-        setSongs(res.data.paginatedSong || []);
+        const res = await api.get(`/songs/allsong?category=${encodeURIComponent(activeFilter)}&page=${pageNumber}&limit=${limit}`);
+        list = res.data.paginatedSong || [];
+        setSongs(list);
         setTotalPages(Math.max(1, Math.ceil((res.data.total || 0) / limit)));
         setFeedMeta(null);
       }
+
+      // Use batched counts returned directly from the backend (avoids 12 extra HTTP calls)
+      const lMap: Record<string, number> = {};
+      const cMap: Record<string, number> = {};
+      for (const s of list) {
+        if (typeof s.likesCount === "number") lMap[s.id] = s.likesCount;
+        if (typeof s.commentsCount === "number") cMap[s.id] = s.commentsCount;
+      }
+      setLikes(lMap);
+      setComments(cMap);
     } catch (error) {
       console.error("Failed to load songs", error);
       // Graceful fallback to chronological listing if For You fails
       if (mode === "for-you") {
         try {
-          const fallback = await api.get(`/songs/allsong?category=${filter}&page=${pageNumber}&limit=${limit}`);
-          setSongs(fallback.data.paginatedSong || []);
+          const fallback = await api.get(`/songs/allsong?category=${encodeURIComponent(activeFilter)}&page=${pageNumber}&limit=${limit}`);
+          const list: Song[] = fallback.data.paginatedSong || [];
+          setSongs(list);
           setTotalPages(Math.max(1, Math.ceil((fallback.data.total || 0) / limit)));
           setFeedMeta(null);
+          const lMap: Record<string, number> = {};
+          const cMap: Record<string, number> = {};
+          for (const s of list) {
+            if (typeof s.likesCount === "number") lMap[s.id] = s.likesCount;
+            if (typeof s.commentsCount === "number") cMap[s.id] = s.commentsCount;
+          }
+          setLikes(lMap);
+          setComments(cMap);
         } catch (err) {
           console.error("Fallback song load failed", err);
         }
@@ -88,60 +129,30 @@ export default function Songs() {
     }
   };
 
-  const getYoutubeEmbedUrl = (url: string): string | null => {
-    try {
-      const parsed = new URL(url);
-      if (parsed.hostname.includes("youtube.com")) {
-        const videoId = parsed.searchParams.get("v");
-        return videoId ? `https://www.youtube.com/embed/${videoId}` : null;
-      }
-      if (parsed.hostname.includes("youtu.be")) {
-        return `https://www.youtube.com/embed${parsed.pathname}`;
-      }
-      return null;
-    } catch {
-      return null;
-    }
-  };
-
-  const getLikes = async (songId: string) => {
-    try {
-      return Number((await api.get(`/likes?song_id=${songId}`)).data);
-    } catch {
-      return 0;
-    }
-  };
-
-  const getComments = async (songId: string) => {
-    try {
-      return Number((await api.get(`/comments/allCommentsNumber?song_id=${songId}`)).data);
-    } catch {
-      return 0;
-    }
-  };
-
   useEffect(() => {
-    const shouldRefresh = isInitialMount.current && feedMode === "for-you" && page === 1;
-    isInitialMount.current = false;
-    fetchSongs(page, feedMode, shouldRefresh);
-  }, [page, feedMode]);
-
-  useEffect(() => {
-    if (!songs.length) return;
-    const fetchStats = async () => {
-      const lMap: Record<string, number> = {};
-      const cMap: Record<string, number> = {};
-      await Promise.all(
-        songs.map(async (s) => {
-          lMap[s.id] = await getLikes(s.id);
-          cMap[s.id] = await getComments(s.id);
-        })
-      );
-      setLikes(lMap);
-      setComments(cMap);
+    // Listen for NavBar filter & search events instead of reloading the entire page
+    const onFilterChange = (e: Event) => {
+      const next = (e as CustomEvent<string>).detail || localStorage.getItem("filter") || "all";
+      setPage(1);
+      setFilter(next);
     };
-    fetchStats();
-  }, [songs]);
+    const onSearchToggle = (e: Event) => {
+      const state = (e as CustomEvent<string>).detail;
+      setSearchOpen(state === "on");
+    };
+    window.addEventListener("inotavault:filter-change", onFilterChange);
+    window.addEventListener("inotavault:search-toggle", onSearchToggle);
+    return () => {
+      window.removeEventListener("inotavault:filter-change", onFilterChange);
+      window.removeEventListener("inotavault:search-toggle", onSearchToggle);
+    };
+  }, []);
+
+  useEffect(() => {
+    isInitialMount.current = false;
+    // Use cached feed on initial mount instead of forcing refresh=true every visit
+    void fetchSongs(page, feedMode, filter, false);
+  }, [page, feedMode, filter]);
 
   const handleModeSwitch = (mode: FeedMode) => {
     if (mode === feedMode) return;
@@ -151,10 +162,10 @@ export default function Songs() {
 
   const handleRefreshFeed = () => {
     if (page !== 1) {
-      isInitialMount.current = true;
       setPage(1);
+      void fetchSongs(1, "for-you", filter, true);
     } else {
-      fetchSongs(1, "for-you", true);
+      void fetchSongs(1, "for-you", filter, true);
     }
   };
 
@@ -162,7 +173,6 @@ export default function Songs() {
   if (loading) {
     return (
       <div className="min-h-screen flex flex-col items-center justify-center bg-[#f8f5f0]">
-        <style>{`@import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700&family=DM+Sans:wght@400;500&display=swap');`}</style>
         <div className="relative flex items-center justify-center mb-6">
           <div className="w-16 h-16 border-[3px] border-gray-200 border-t-red-600 rounded-full animate-spin" />
           <img src={icon} className="absolute w-7 opacity-80" alt="Loading" />
@@ -174,12 +184,9 @@ export default function Songs() {
     );
   }
 
-  const filter = localStorage.getItem("filter") || "all";
-
   return (
     <>
       <style>{`
-        @import url('https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,700;0,900;1,700&family=DM+Sans:wght@300;400;500;600&display=swap');
         .songs-display { font-family:'Playfair Display',serif; }
         .songs-body    { font-family:'DM Sans',sans-serif; }
         .song-card { transition: transform .35s cubic-bezier(.34,1.4,.64,1), box-shadow .35s ease; }
@@ -192,7 +199,7 @@ export default function Songs() {
       <div className="min-h-screen bg-[#f8f5f0] songs-body">
         <NavBar />
 
-        {localStorage.getItem("search_bar") === "on" && (
+        {searchOpen && (
           <div className="bg-white border-b border-gray-200 shadow-sm">
             <Search_bar />
           </div>
@@ -297,12 +304,21 @@ export default function Songs() {
                       muted
                       className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
                     />
-                  ) : song.external_link && getYoutubeEmbedUrl(song.external_link) ? (
-                    <iframe
-                      src={getYoutubeEmbedUrl(song.external_link)!}
-                      className="w-full h-full pointer-events-none"
-                      allow="encrypted-media"
-                    />
+                  ) : song.external_link && getYoutubeThumbnailUrl(song.external_link) ? (
+                    <div className="relative w-full h-full bg-gray-900">
+                      <img
+                        src={getYoutubeThumbnailUrl(song.external_link)!}
+                        alt={song.name}
+                        loading="lazy"
+                        decoding="async"
+                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                      />
+                      <span className="absolute inset-0 flex items-center justify-center pointer-events-none">
+                        <span className="w-11 h-11 rounded-full bg-red-600/90 text-white flex items-center justify-center shadow-lg group-hover:scale-110 transition-transform">
+                          <Play size={18} className="ml-0.5 fill-white" />
+                        </span>
+                      </span>
+                    </div>
                   ) : (
                     <div className="w-full h-full flex flex-col items-center justify-center bg-gray-50 gap-3">
                       {song.pdf_sheet ? (
@@ -317,7 +333,7 @@ export default function Songs() {
                   )}
 
                   {/* Gradient overlay on photo/video */}
-                  {(song.video_file || (song.external_link && getYoutubeEmbedUrl(song.external_link))) && (
+                  {(song.video_file || (song.external_link && getYoutubeThumbnailUrl(song.external_link))) && (
                     <div className="absolute inset-0 media-overlay pointer-events-none" />
                   )}
 

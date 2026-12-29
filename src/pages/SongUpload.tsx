@@ -465,7 +465,6 @@ export default function UploadSong() {
   return (
     <>
       <style>{`
-        @import url('https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,700;0,900&family=DM+Sans:wght@400;500;600;700&display=swap');
         .up-display { font-family: 'Playfair Display', serif; }
         .up-body    { font-family: 'DM Sans', sans-serif; }
         @keyframes upFadeUp {

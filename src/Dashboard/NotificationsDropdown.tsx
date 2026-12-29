@@ -29,8 +29,10 @@ export default function NotificationsDropdown() {
   useEffect(() => {
     fetchNotifications();
     
-    // Poll every 30 seconds
-    const interval = setInterval(fetchNotifications, 30000);
+    // Poll every 30 seconds only when the tab is visible
+    const interval = setInterval(() => {
+      if (!document.hidden) fetchNotifications();
+    }, 30000);
     return () => clearInterval(interval);
   }, []);
 

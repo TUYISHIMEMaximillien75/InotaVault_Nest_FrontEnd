@@ -34,7 +34,6 @@ const Sidebar = () => {
   return (
     <>
       <style>{`
-        @import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;900&family=DM+Sans:wght@400;500;600&display=swap');
         .sb2-display { font-family: 'Playfair Display', serif; }
         .sb2-body    { font-family: 'DM Sans', sans-serif; }
 

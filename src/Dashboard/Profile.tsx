@@ -106,7 +106,6 @@ export default function Profile() {
   return (
     <div className="max-w-4xl mx-auto px-4 py-8">
       <style>{`
-        @import url('https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,700;0,900;1,700&family=DM+Sans:wght@300;400;500;600&display=swap');
         .prof-display { font-family: 'Playfair Display', serif; }
         .prof-body    { font-family: 'DM Sans', sans-serif; }
         

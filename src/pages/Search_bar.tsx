@@ -34,7 +34,7 @@ const Search_bar = () => {
 
   const handleClose = () => {
     localStorage.setItem("search_bar", "off");
-    window.location.reload();
+    window.dispatchEvent(new CustomEvent("inotavault:search-toggle", { detail: "off" }));
   };
 
   const mediaIcon = (r: any) => {
@@ -46,7 +46,6 @@ const Search_bar = () => {
   return (
     <>
       <style>{`
-        @import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700&family=DM+Sans:wght@400;500;600&display=swap');
         .sb-display { font-family: 'Playfair Display', serif; }
         .sb-body    { font-family: 'DM Sans', sans-serif; }
 

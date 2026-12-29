@@ -15,7 +15,6 @@ const DashboardLayout = () => {
   return (
     <>
       <style>{`
-        @import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;900&family=DM+Sans:wght@400;500;600&display=swap');
         .dl-display { font-family: 'Playfair Display', serif; }
         .dl-body    { font-family: 'DM Sans', sans-serif; }
 

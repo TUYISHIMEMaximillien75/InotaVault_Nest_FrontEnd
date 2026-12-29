@@ -95,7 +95,6 @@ export default function DashboardSongs() {
   /* ── Loading ── */
   if (loading) return (
     <div className="min-h-[60vh] flex flex-col items-center justify-center gap-4 bg-[#f8f5f0]">
-      <style>{`@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500&display=swap');`}</style>
       <div className="relative">
         <div className="w-12 h-12 border-[2.5px] border-gray-200 border-t-red-600 rounded-full animate-spin" />
         <img src={icon} className="absolute inset-0 m-auto w-5 opacity-60" alt="" />
@@ -109,7 +108,6 @@ export default function DashboardSongs() {
   return (
     <>
       <style>{`
-        @import url('https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,700;0,900&family=DM+Sans:wght@400;500;600&display=swap');
         .ds-display { font-family: 'Playfair Display', serif; }
         .ds-body    { font-family: 'DM Sans', sans-serif; }
         @keyframes dsFadeUp {

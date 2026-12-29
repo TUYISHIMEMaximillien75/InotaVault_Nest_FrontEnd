@@ -6,7 +6,6 @@ export default function FailMessage({ fail_message, onClose }: { fail_message: s
   return (
     <>
       <style>{`
-        @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600&display=swap');
         @keyframes toastInFail {
           from { opacity: 0; transform: translateY(-12px) scale(.97); }
           to   { opacity: 1; transform: translateY(0)   scale(1);    }

@@ -31,19 +31,18 @@ const NavBar = () => {
   const applyFilter = (cat: string) => {
     setSelectedCat(cat);
     localStorage.setItem("filter", cat);
-    window.location.reload();
+    window.dispatchEvent(new CustomEvent("inotavault:filter-change", { detail: cat }));
   };
 
   const openSearch = () => {
     localStorage.setItem("search_bar", "on");
     setMobileOpen(false);
-    window.location.reload();
+    window.dispatchEvent(new CustomEvent("inotavault:search-toggle", { detail: "on" }));
   };
 const nextstep = window.location.href;
   return (
     <>
       <style>{`
-        @import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;900&family=DM+Sans:wght@400;500;600&display=swap');
         .nav-font { font-family: 'DM Sans', sans-serif; }
         .nav-display { font-family: 'Playfair Display', serif; }
         @keyframes mobileIn {

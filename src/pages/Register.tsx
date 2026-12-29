@@ -45,7 +45,6 @@ export default function Register() {
   return (
     <>
       <style>{`
-        @import url('https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,700;0,900;1,700&family=DM+Sans:wght@300;400;500;600&display=swap');
         .rg-display { font-family: 'Playfair Display', serif; }
         .rg-body    { font-family: 'DM Sans', sans-serif; }
 

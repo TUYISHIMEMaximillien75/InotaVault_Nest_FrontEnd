@@ -165,7 +165,6 @@ export default function SongView() {
   if (loading || !song) {
     return (
       <div className="min-h-screen flex flex-col items-center justify-center bg-[#f8f5f0]">
-        <style>{`@import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700&family=DM+Sans:wght@400;500&display=swap');`}</style>
         <div className="relative flex items-center justify-center mb-6">
           <div className="w-16 h-16 border-[3px] border-gray-200 border-t-red-600 rounded-full animate-spin" />
           <img src={icon} className="absolute w-7 opacity-70" alt="Loading" />
@@ -182,7 +181,6 @@ export default function SongView() {
   return (
     <>
       <style>{`
-        @import url('https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,700;0,900;1,700&family=DM+Sans:wght@300;400;500;600&display=swap');
         .sv-display { font-family: 'Playfair Display', serif; }
         .sv-body    { font-family: 'DM Sans', sans-serif; }
 

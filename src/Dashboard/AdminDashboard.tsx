@@ -132,7 +132,6 @@ export default function AdminDashboard() {
   return (
     <>
       <style>{`
-        @import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;900&family=DM+Sans:wght@300;400;500;600&display=swap');
         .adm-display { font-family: 'Playfair Display', serif; }
         .adm-body    { font-family: 'DM Sans', sans-serif; }
         .adm-tab { padding: 8px 20px; font-size:13px; font-weight:600; letter-spacing:.04em; border-bottom: 3px solid transparent; transition: color .15s, border-color .15s; cursor:pointer; }

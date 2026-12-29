@@ -228,7 +228,6 @@ export default function SarahAiWidget() {
   return (
     <>
       <style>{`
-        @import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;900&family=DM+Sans:wght@400;500;600;700&display=swap');
         .sarah-display { font-family: 'Playfair Display', serif; }
         .sarah-body    { font-family: 'DM Sans', sans-serif; }
         @keyframes sarahPopIn {

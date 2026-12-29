@@ -67,7 +67,6 @@ const RepertoireViewer: React.FC = () => {
   // ── Loading ──────────────────────────────────────────────────────────────────
   if (loading) return (
     <div className="min-h-screen bg-[#f8f5f0] flex flex-col items-center justify-center gap-4">
-      <style>{`@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500&display=swap');`}</style>
       <div className="relative">
         <div className="w-12 h-12 border-[2.5px] border-gray-200 border-t-red-600 rounded-full animate-spin" />
         <Music className="absolute inset-0 m-auto w-4 h-4 text-red-500" />
@@ -81,7 +80,6 @@ const RepertoireViewer: React.FC = () => {
   // ── Error ────────────────────────────────────────────────────────────────────
   if (error || !repertoire) return (
     <div className="min-h-screen bg-[#f8f5f0] flex items-center justify-center px-4">
-      <style>{`@import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;900&family=DM+Sans:wght@400;500;600&display=swap');`}</style>
       <div className="bg-white border border-gray-200 w-full max-w-sm" style={{ fontFamily:"'DM Sans',sans-serif" }}>
         <div className="h-[3px] bg-red-600" />
         <div className="px-8 py-10 flex flex-col items-center text-center gap-4">
@@ -111,7 +109,6 @@ const RepertoireViewer: React.FC = () => {
   return (
     <>
       <style>{`
-        @import url('https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,700;0,900;1,700&family=DM+Sans:wght@300;400;500;600&display=swap');
         .rv-display { font-family: 'Playfair Display', serif; }
         .rv-body    { font-family: 'DM Sans', sans-serif; }
         @keyframes rvFadeUp {

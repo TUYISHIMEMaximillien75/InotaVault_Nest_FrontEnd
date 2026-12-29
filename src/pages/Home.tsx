@@ -78,7 +78,6 @@ export default function Home() {
     <>
       {/* ── Google Fonts ── */}
       <style>{`
-        @import url('https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,700;0,900;1,700&family=Lora:ital,wght@0,400;0,600;1,400&family=DM+Sans:wght@300;400;500;600&display=swap');
         .font-display { font-family: 'Playfair Display', Georgia, serif; }
         .font-lora    { font-family: 'Lora', Georgia, serif; }
         .font-body    { font-family: 'DM Sans', sans-serif; }
@@ -142,15 +141,26 @@ export default function Home() {
 
         {/* ═══════════════════════════════ HERO ═══════════════════════════════ */}
         <section className="relative h-screen min-h-[640px] flex flex-col items-center justify-center overflow-hidden diagonal-divider grain-overlay">
-          {/* Slideshow */}
-          {slideshowImages.map((img: string, i: number) => (
-            <div
-              key={img}
-              className={`absolute inset-0 transition-opacity duration-1000 ${i === currentSlide ? "opacity-100 z-0 slide-in" : "opacity-0 -z-10"}`}
-            >
-              <img src={img} alt="" className="w-full h-full object-cover object-center" />
-            </div>
-          ))}
+          {/* Slideshow — mount only current + next slide to save bandwidth */}
+          {slideshowImages.map((img: string, i: number) => {
+            const nextSlide = (currentSlide + 1) % slideshowImages.length;
+            const shouldMount = i === currentSlide || i === nextSlide;
+            if (!shouldMount) return null;
+            return (
+              <div
+                key={img}
+                className={`absolute inset-0 transition-opacity duration-1000 ${i === currentSlide ? "opacity-100 z-0 slide-in" : "opacity-0 -z-10"}`}
+              >
+                <img
+                  src={img}
+                  alt=""
+                  loading={i === currentSlide ? "eager" : "lazy"}
+                  decoding="async"
+                  className="w-full h-full object-cover object-center"
+                />
+              </div>
+            );
+          })}
 
           {/* Layered overlay — warm tint at bottom, dark at top */}
           <div className="absolute inset-0 z-10" style={{ background: "linear-gradient(to bottom, rgba(15,10,5,.72) 0%, rgba(15,10,5,.38) 40%, rgba(15,10,5,.82) 100%)" }} />
@@ -309,6 +319,8 @@ export default function Home() {
                   {/* Photo */}
                   <div className="h-72 sm:h-80 overflow-hidden relative">
                     <img src={artist.image} alt={artist.name}
+                      loading="lazy"
+                      decoding="async"
                       className="w-full h-full object-cover object-top group-hover:scale-105 transition-transform duration-700" />
                     {/* Bottom gradient */}
                     <div className="absolute inset-0" style={{ background:"linear-gradient(to top, rgba(0,0,0,.75) 0%, transparent 55%)" }} />
