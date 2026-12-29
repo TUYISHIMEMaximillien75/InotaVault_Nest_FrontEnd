@@ -12,6 +12,21 @@ export default function Login() {
 
   const navigate = useNavigate();
 
+  const getSafeRedirect = (): string => {
+    const raw = localStorage.getItem("journey_to");
+    localStorage.removeItem("journey_to");
+    if (!raw) return "/dashboard";
+    try {
+      const parsed = new URL(raw, window.location.origin);
+      if (parsed.origin !== window.location.origin) return "/dashboard";
+      const path = `${parsed.pathname}${parsed.search}${parsed.hash}`;
+      if (!path || path === "/login" || path === "/register") return "/dashboard";
+      return path;
+    } catch {
+      return raw.startsWith("/") && !raw.startsWith("//") ? raw : "/dashboard";
+    }
+  };
+
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setError("");
@@ -21,7 +36,7 @@ export default function Login() {
       const res = await api.post("/auth/login", { email, password });
       localStorage.setItem("token", res.data.user.token);
       localStorage.setItem("user", JSON.stringify(res.data));
-      navigate(localStorage.getItem("journey_to") || "/dashboard");
+      navigate(getSafeRedirect(), { replace: true });
     } catch (err: any) {
       setError(err?.response?.data?.message || "Invalid email or password");
     } finally {

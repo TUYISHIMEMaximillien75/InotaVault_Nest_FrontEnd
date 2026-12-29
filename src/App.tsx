@@ -52,7 +52,7 @@ export default function App() {
           />
           <Route path="/login" element={<Login />} />
           <Route path="/register" element={<Register />} />
-          <Route path="auth/verify/:user_id" element={<Verify />} />
+          <Route path="/auth/verify/:user_id" element={<Verify />} />
 
           {/* Authorized routes */}
           <Route path="/song_list" element={<SongList />} />

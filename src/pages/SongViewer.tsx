@@ -75,9 +75,13 @@ export default function SongView() {
   };
 
   const fetchSong = async () => {
+    if (!id) {
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     try {
-      const res = await api.get(`/songs/song/${id}`);
+      const res = await api.get(`/songs/song/${encodeURIComponent(id)}`);
       const loaded: Song | null = res.data;
       setSong(loaded);
       if (!loaded?.id) return;
@@ -108,7 +112,7 @@ export default function SongView() {
         );
       } catch {
         setRelatedPoweredBy(null);
-        const related = await api.get(`songs/allsong?category=${loaded.category || "ALL"}&page=1&limit=6`);
+        const related = await api.get(`/songs/allsong?category=${encodeURIComponent(loaded.category || "ALL")}&page=1&limit=6`);
         setRelatedSongs(related.data.paginatedSong.filter((s: Song) => s.id !== realId));
       }
     } catch (error) {

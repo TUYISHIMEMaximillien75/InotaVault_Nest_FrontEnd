@@ -24,7 +24,7 @@ export default function CommentsSection({ songId }: CommentsSectionProps) {
     const token = localStorage.getItem("token");
 
 
-    const nextstep = window.location.href;
+    const nextstep = `${window.location.pathname}${window.location.search}${window.location.hash}`;
 
 
     const fetchComments = async (song_id: string) => {

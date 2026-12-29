@@ -39,7 +39,7 @@ const NavBar = () => {
     setMobileOpen(false);
     window.dispatchEvent(new CustomEvent("inotavault:search-toggle", { detail: "on" }));
   };
-const nextstep = window.location.href;
+  const nextstep = `${window.location.pathname}${window.location.search}${window.location.hash}`;
   return (
     <>
       <style>{`
