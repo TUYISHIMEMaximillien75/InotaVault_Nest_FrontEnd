@@ -11,8 +11,9 @@ import SuccessMessage from "../components/SuccessMessage";
 import FailMessage from "../components/FailMessage";
 import { getSongPath, isUuid } from "../utils/songUrl";
 import {
-  ArrowLeft, Heart, MessageSquare, Share2, Download,
-  Eye, Music, Film, Headphones, ChevronRight, Sparkles
+  ArrowLeft, ArrowRight, Heart, MessageSquare, Share2, Download,
+  Eye, Music, Film, Headphones, ChevronRight, Sparkles,
+  Columns2, ExternalLink, Play,
 } from "lucide-react";
 
 interface Song {
@@ -39,7 +40,7 @@ export default function SongView() {
   const [relatedSongs, setRelatedSongs] = useState<Song[]>([]);
   const [relatedPoweredBy, setRelatedPoweredBy] = useState<"groq" | "hybrid" | null>(null);
   const [comments, setComments] = useState([]);
-  const [activeTab, setActiveTab] = useState<"video" | "pdf" | "audio">("pdf");
+  const [activeTab, setActiveTab] = useState<"split" | "video" | "pdf" | "audio">("pdf");
   const [loading, setLoading] = useState(true);
   const [isLiked, setIsLiked] = useState(false);
   const [likes, setLikes] = useState(0);
@@ -57,13 +58,15 @@ export default function SongView() {
     return () => window.removeEventListener("scroll", onScroll);
   }, [id]);
 
-  // Auto-select best available tab on song load
+  // Always prioritize Sheet Music first on load, then Video, then Audio
   useEffect(() => {
     if (!song) return;
-    if (song.video_file || song.external_link) setActiveTab("video");
-    else if (song.pdf_sheet) setActiveTab("pdf");
+    const hasVid = Boolean(song.video_file || song.external_link);
+    const hasSheet = Boolean(song.pdf_sheet);
+    if (hasSheet) setActiveTab("pdf");
+    else if (hasVid) setActiveTab("video");
     else if (song.audio_file) setActiveTab("audio");
-  }, [song]);
+  }, [song?.id]);
 
   const logInteraction = async (songUuid: string) => {
     try {
@@ -160,8 +163,18 @@ export default function SongView() {
   const getYoutubeEmbedUrl = (url: string) => {
     try {
       const parsed = new URL(url);
-      const videoId = parsed.searchParams.get("v") || parsed.pathname.split("/").pop();
-      return `https://www.youtube.com/embed/${videoId}`;
+      let videoId: string | null = null;
+      if (parsed.hostname.includes("youtu.be")) {
+        videoId = parsed.pathname.split("/").filter(Boolean)[0] || null;
+      } else if (parsed.pathname.includes("/shorts/")) {
+        videoId = parsed.pathname.split("/shorts/")[1]?.split("/")[0] || null;
+      } else if (parsed.pathname.includes("/embed/")) {
+        videoId = parsed.pathname.split("/embed/")[1]?.split("/")[0] || null;
+      } else {
+        videoId = parsed.searchParams.get("v") || parsed.pathname.split("/").filter(Boolean).pop() || null;
+      }
+      if (!videoId) return null;
+      return `https://www.youtube.com/embed/${encodeURIComponent(videoId)}?enablejsapi=1&rel=0`;
     } catch { return null; }
   };
 
@@ -180,7 +193,16 @@ export default function SongView() {
     );
   }
 
-  const hasTabs = [song.video_file || song.external_link, song.pdf_sheet, song.audio_file].filter(Boolean).length > 1;
+  const hasVideo = Boolean(song.video_file || song.external_link);
+  const hasPdf = Boolean(song.pdf_sheet);
+  const hasAudio = Boolean(song.audio_file);
+  const canSplit = hasVideo && hasPdf;
+  const youtubeEmbedUrl = song.external_link ? getYoutubeEmbedUrl(song.external_link) : null;
+  const hasTabs = [hasVideo, hasPdf, hasAudio].filter(Boolean).length > 1;
+  const isSplit = canSplit && activeTab === "split";
+  const showVideoPane = activeTab === "split" || activeTab === "video";
+  const showPdfPane = activeTab === "split" || activeTab === "pdf";
+  const showAudioPane = activeTab === "audio";
 
   return (
     <>
@@ -192,9 +214,19 @@ export default function SongView() {
           from { opacity:0; transform:translateY(16px); }
           to   { opacity:1; transform:translateY(0); }
         }
+        @keyframes svArrowNudge {
+          0%, 100% { transform: translateX(0); }
+          50%      { transform: translateX(5px); }
+        }
+        @keyframes svGlowPulse {
+          0%, 100% { box-shadow: 0 0 0 0 rgba(220, 38, 38, 0.55); }
+          50%      { box-shadow: 0 0 0 6px rgba(220, 38, 38, 0); }
+        }
         .sv-fade-1 { animation: svFadeUp .5s .05s both; }
         .sv-fade-2 { animation: svFadeUp .5s .15s both; }
         .sv-fade-3 { animation: svFadeUp .5s .25s both; }
+        .sv-arrow-nudge { animation: svArrowNudge 1.1s ease-in-out infinite; }
+        .sv-video-cta { animation: svGlowPulse 2s ease-in-out infinite; }
 
         .tab-active {
           background: #dc2626;
@@ -280,57 +312,206 @@ export default function SongView() {
         </header>
 
         <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 lg:py-12">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-start">
 
-            {/* ═══════════════ LEFT / MAIN COLUMN ═══════════════ */}
-            <div className="lg:col-span-8 space-y-0 sv-fade-1">
-
-              {/* ── Media Player ── */}
+            {/* ═══════════════ MEDIA PLAYER (Single persistent tree so playback never stops) ═══════════════ */}
+            <div className={`${isSplit ? "lg:col-span-12" : "lg:col-span-8 lg:order-1"} sv-fade-1`}>
               <div className="bg-gray-950 overflow-hidden shadow-[0_24px_60px_rgba(0,0,0,.22)]">
 
                 {/* Tab bar */}
-                {hasTabs && (
-                  <div className="flex items-center gap-1 px-4 pt-3 pb-0">
-                    {(song.video_file || song.external_link) && (
-                      <button
-                        onClick={() => setActiveTab("video")}
-                        className={`flex items-center gap-1.5 px-4 py-2 text-[11px] font-semibold uppercase tracking-wider transition-all ${activeTab === "video" ? "tab-active" : "tab-inactive"}`}
+                {(hasTabs || hasPdf) && (
+                  <div className="flex flex-wrap items-center justify-between gap-2 px-4 pt-3 pb-2 border-b border-white/10">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {hasPdf && (
+                        <button
+                          onClick={() => setActiveTab("pdf")}
+                          className={`flex items-center gap-1.5 px-4 py-2 text-[11px] font-semibold uppercase tracking-wider transition-all ${activeTab === "pdf" ? "tab-active" : "tab-inactive"}`}
+                        >
+                          <Music size={12} /> Sheet
+                        </button>
+                      )}
+                      {hasVideo && activeTab === "pdf" && (
+                        <span
+                          className="hidden sm:inline-flex items-center text-red-400 px-0.5 sv-arrow-nudge"
+                          aria-hidden="true"
+                        >
+                          <ArrowRight size={14} />
+                        </span>
+                      )}
+                      {canSplit && (
+                        <button
+                          onClick={() => setActiveTab("split")}
+                          className={`flex items-center gap-1.5 px-4 py-2 text-[11px] font-semibold uppercase tracking-wider transition-all ${
+                            activeTab === "split"
+                              ? "tab-active"
+                              : activeTab === "pdf"
+                                ? "bg-red-600/20 text-red-200 border border-red-500/70 hover:bg-red-600 hover:text-white sv-video-cta"
+                                : "tab-inactive"
+                          }`}
+                          title="Play video and read sheet music side by side"
+                        >
+                          <Columns2 size={12} /> Play + Sheet
+                        </button>
+                      )}
+                      {hasVideo && (
+                        <button
+                          onClick={() => setActiveTab("video")}
+                          className={`relative flex items-center gap-1.5 px-4 py-2 text-[11px] font-semibold uppercase tracking-wider transition-all ${
+                            activeTab === "video"
+                              ? "tab-active"
+                              : activeTab === "pdf"
+                                ? "bg-white/15 text-white border border-red-400/60 hover:bg-red-600 hover:border-red-600"
+                                : "tab-inactive"
+                          }`}
+                        >
+                          {activeTab === "pdf" && (
+                            <span className="relative flex h-2 w-2 mr-0.5">
+                              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75" />
+                              <span className="relative inline-flex rounded-full h-2 w-2 bg-red-500" />
+                            </span>
+                          )}
+                          <Film size={12} /> Video
+                        </button>
+                      )}
+                      {hasAudio && (
+                        <button
+                          onClick={() => setActiveTab("audio")}
+                          className={`flex items-center gap-1.5 px-4 py-2 text-[11px] font-semibold uppercase tracking-wider transition-all ${activeTab === "audio" ? "tab-active" : "tab-inactive"}`}
+                        >
+                          <Headphones size={12} /> Audio
+                        </button>
+                      )}
+                    </div>
+
+                    {hasPdf && (
+                      <a
+                        href={song.pdf_sheet}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="flex items-center gap-1.5 px-3 py-1.5 text-[10px] font-semibold uppercase tracking-wider text-white/75 hover:text-white border border-white/15 hover:border-white/35 transition-all"
+                        title="Open sheet PDF in a new tab"
                       >
-                        <Film size={12} /> Video
-                      </button>
-                    )}
-                    {song.pdf_sheet && (
-                      <button
-                        onClick={() => setActiveTab("pdf")}
-                        className={`flex items-center gap-1.5 px-4 py-2 text-[11px] font-semibold uppercase tracking-wider transition-all ${activeTab === "pdf" ? "tab-active" : "tab-inactive"}`}
-                      >
-                        <Music size={12} /> Sheet
-                      </button>
-                    )}
-                    {song.audio_file && (
-                      <button
-                        onClick={() => setActiveTab("audio")}
-                        className={`flex items-center gap-1.5 px-4 py-2 text-[11px] font-semibold uppercase tracking-wider transition-all ${activeTab === "audio" ? "tab-active" : "tab-inactive"}`}
-                      >
-                        <Headphones size={12} /> Audio
-                      </button>
+                        <ExternalLink size={11} /> Pop Out Sheet
+                      </a>
                     )}
                   </div>
                 )}
 
-                {/* Viewer */}
-                <div className="aspect-video bg-black flex items-center justify-center">
-                  {activeTab === "video" && (
-                    song.video_file
-                      ? <video controls src={song.video_file} className="w-full h-full" />
-                      : <iframe src={getYoutubeEmbedUrl(song.external_link!)!} className="w-full h-full" allowFullScreen />
+                {/* High-visibility Video Callout Strip when user lands on Sheet */}
+                {hasVideo && activeTab === "pdf" && (
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-4 py-2.5 bg-gradient-to-r from-red-950/90 via-gray-950 to-gray-950 border-b border-red-500/30">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <span className="relative flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-red-600 text-white">
+                        <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-500 opacity-40" />
+                        <Play size={12} className="relative fill-white ml-0.5" />
+                      </span>
+                      <div className="min-w-0">
+                        <p className="text-[11px] font-bold uppercase tracking-[.12em] text-white flex items-center gap-1.5">
+                          Video Available
+                          <ArrowRight size={13} className="text-red-400 sv-arrow-nudge shrink-0" />
+                        </p>
+                        <p className="text-[11px] text-white/70 truncate">
+                          Listen &amp; watch alongside this sheet without losing your place.
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-2 shrink-0">
+                      {canSplit && (
+                        <button
+                          onClick={() => setActiveTab("split")}
+                          className="flex items-center gap-1.5 px-3.5 py-1.5 bg-red-600 hover:bg-red-700 text-white text-[11px] font-bold uppercase tracking-wider transition-colors sv-video-cta cursor-pointer"
+                        >
+                          <Columns2 size={12} /> Play + Sheet
+                        </button>
+                      )}
+                      <button
+                        onClick={() => setActiveTab("video")}
+                        className="flex items-center gap-1.5 px-3.5 py-1.5 bg-white/10 hover:bg-white/20 border border-white/25 text-white text-[11px] font-bold uppercase tracking-wider transition-colors cursor-pointer"
+                      >
+                        <Film size={12} /> Watch Video
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {/* Viewer container */}
+                <div className={isSplit ? "grid grid-cols-1 lg:grid-cols-12 bg-gray-950" : "relative bg-black"}>
+
+                  {/* Persistent Video Player (kept mounted in 1x1 box when hidden so YouTube keeps playing) */}
+                  {hasVideo && (
+                    <div
+                      className={
+                        isSplit
+                          ? "lg:col-span-5 lg:order-2 flex flex-col bg-gray-950 border-t lg:border-t-0 lg:border-l border-gray-800"
+                          : showVideoPane
+                            ? "aspect-video bg-black w-full"
+                            : "fixed bottom-0 left-0 w-px h-px overflow-hidden opacity-0 pointer-events-none"
+                      }
+                      aria-hidden={!showVideoPane}
+                    >
+                      <div className={isSplit ? "aspect-video w-full bg-black shrink-0" : "w-full h-full"}>
+                        {song.video_file ? (
+                          <video controls src={song.video_file} className="w-full h-full" />
+                        ) : youtubeEmbedUrl ? (
+                          <iframe
+                            src={youtubeEmbedUrl}
+                            className="w-full h-full"
+                            title={`${song.name} video`}
+                            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                            allowFullScreen
+                          />
+                        ) : null}
+                      </div>
+
+                      {isSplit && (
+                        <div className="px-4 py-3.5 border-t border-white/10 bg-gray-950 text-white/80 space-y-3 flex-1 flex flex-col justify-between">
+                          <div>
+                            <p className="text-[10px] font-bold uppercase tracking-[.2em] text-red-400 mb-1">
+                              Simultaneous Practice Mode
+                            </p>
+                            <p className="text-xs text-white/70 leading-relaxed">
+                              Follow the sheet music on the left while the video plays here. Switching to <span className="text-white font-semibold">Sheet</span> keeps playback running.
+                            </p>
+                          </div>
+
+                          {hasAudio && (
+                            <div className="pt-2 border-t border-white/10">
+                              <p className="text-[10px] font-bold uppercase tracking-[.16em] text-white/50 mb-1.5 flex items-center gap-1.5">
+                                <Headphones size={11} /> Practice Audio
+                              </p>
+                              <audio controls className="w-full h-9">
+                                <source src={song.audio_file} />
+                              </audio>
+                            </div>
+                          )}
+                        </div>
+                      )}
+                    </div>
                   )}
-                  {activeTab === "pdf" && (
-                    <iframe src={song.pdf_sheet} className="w-full h-full bg-white" title="Sheet Music PDF" />
+
+                  {/* Persistent PDF Sheet Viewer (Sheet comes FIRST on left in split mode) */}
+                  {hasPdf && (
+                    <div
+                      className={
+                        isSplit
+                          ? "lg:col-span-7 lg:order-1 bg-white h-[72vh] min-h-[520px] max-h-[860px]"
+                          : showPdfPane
+                            ? "w-full bg-white h-[78vh] min-h-[560px]"
+                            : "hidden"
+                      }
+                    >
+                      <iframe
+                        src={song.pdf_sheet}
+                        className="w-full h-full bg-white"
+                        title="Sheet Music PDF"
+                      />
+                    </div>
                   )}
-                  {activeTab === "audio" && (
-                    <div className="w-full h-full flex flex-col items-center justify-center bg-gray-950 p-10 gap-8">
-                      {/* Vinyl-style visual */}
+
+                  {/* Audio-only View */}
+                  {hasAudio && showAudioPane && (
+                    <div className="aspect-video w-full flex flex-col items-center justify-center bg-gray-950 p-10 gap-8">
                       <div className="relative">
                         <div className="w-28 h-28 rounded-full bg-gray-800 border-4 border-gray-700 flex items-center justify-center animate-spin" style={{ animationDuration: "4s" }}>
                           <div className="w-8 h-8 rounded-full bg-gray-950 border-2 border-gray-700" />
@@ -344,9 +525,10 @@ export default function SongView() {
                   )}
                 </div>
               </div>
+            </div>
 
-              {/* ── Song Info Card ── */}
-              <div className="bg-white border border-gray-100 shadow-sm sv-fade-2">
+            {/* ═══════════════ SONG INFO CARD ═══════════════ */}
+            <div className={`${isSplit ? "lg:col-span-8" : "lg:col-span-8 lg:order-3"} bg-white border border-gray-100 shadow-sm sv-fade-2`}>
 
                 {/* Title + meta */}
                 <div className="px-6 pt-6 pb-5 border-b border-gray-100">
@@ -414,11 +596,10 @@ export default function SongView() {
                     </div>
                   )}
                 </div>
-              </div>
             </div>
 
             {/* ═══════════════ RIGHT / ASIDE ═══════════════ */}
-            <aside className="lg:col-span-4 sv-fade-3">
+            <aside className={`${isSplit ? "lg:col-span-4" : "lg:col-span-4 lg:order-2 lg:row-span-2"} sv-fade-3`}>
               <div className="bg-white border border-gray-100 shadow-sm sticky top-[71px]">
 
                 {/* Aside header */}

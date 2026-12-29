@@ -3,6 +3,7 @@ import { BrowserRouter, Routes, Route } from "react-router-dom";
 import ProtectedRoute from "./components/ProtectedRoute";
 import AdminRoute from "./components/AdminRoute";
 import SarahAiWidget from "./components/SarahAiWidget";
+import VisitorTracker from "./components/VisitorTracker";
 
 // Lazy-loaded route chunks for fast initial load
 const Home = lazy(() => import("./pages/Home"));
@@ -37,6 +38,7 @@ function RouteLoader() {
 export default function App() {
   return (
     <BrowserRouter>
+      <VisitorTracker />
       <Suspense fallback={<RouteLoader />}>
         <Routes>
           <Route path="/" element={<Home />} />
